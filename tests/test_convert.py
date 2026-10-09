@@ -1,22 +1,37 @@
-import sys
 import os
+import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from haql_units.convert import (
-    bbl_to_m3, m3_to_bbl,
-    ft_to_m, m_to_ft,
-    psi_to_kpa, kpa_to_psi,
-    md_to_m2, m2_to_md,
-    cp_to_pas, pas_to_cp,
-    scf_to_m3, m3_to_scf,
-    stb_per_d_to_m3_per_d, m3_per_d_to_stb_per_d,
-    f_to_c, c_to_f,
-    psi_per_ft_to_kpa_per_m, kpa_per_m_to_psi_per_ft,
-    lb_to_kg, kg_to_lb,
-    acre_to_m2, m2_to_acre,
+    Quantity,
+    acre_to_m2,
+    bbl_to_m3,
+    c_to_f,
     convert,
+    convert_explained,
+    cp_to_pas,
+    f_to_c,
+    ft_to_m,
+    kg_to_lb,
+    known_units,
+    kpa_per_m_to_psi_per_ft,
+    kpa_to_psi,
+    lb_to_kg,
+    m2_to_acre,
+    m2_to_md,
+    m3_per_d_to_stb_per_d,
+    m3_to_bbl,
+    m3_to_scf,
+    m_to_ft,
+    md_to_m2,
+    pas_to_cp,
+    psi_per_ft_to_kpa_per_m,
+    psi_to_kpa,
+    scf_to_m3,
+    stb_per_d_to_m3_per_d,
+    unit_info,
 )
 
 
@@ -161,6 +176,96 @@ class TestGenericConvert(unittest.TestCase):
             convert(1, "unknown", "m3")
         with self.assertRaises(ValueError):
             convert(1, "m3", "unknown")
+
+
+class TestProvenance(unittest.TestCase):
+    def test_unit_info_has_standard_and_citation(self):
+        standard, citation = unit_info("bbl")
+        self.assertIn("158.987294928", standard)
+        self.assertIn("NIST", citation)
+        self.assertIsNone(unit_info("parsec"))
+
+    def test_known_units_covers_everything(self):
+        for u in ["bbl", "m3", "ft", "psi", "md", "cp", "scf",
+                  "STB/d", "lb", "acre", "°F", "°C"]:
+            self.assertIn(u, known_units())
+
+    def test_convert_explained_factor(self):
+        exp = convert_explained(100, "bbl", "m3")
+        self.assertAlmostEqual(exp["value"], 15.8987294928, places=10)
+        self.assertEqual(exp["base"], "m3")
+        self.assertAlmostEqual(exp["factor"], 0.158987294928, places=15)
+        self.assertIn("BIPM", exp["citation"])
+        self.assertIn("NIST", exp["from_citation"])
+
+    def test_convert_explained_matches_convert(self):
+        for fr, to in [("psi", "kPa"), ("md", "m2"), ("ft", "m"),
+                       ("acre", "m2"), ("cp", "Pa·s"), ("scf", "m3")]:
+            exp = convert_explained(7.5, fr, to)
+            self.assertAlmostEqual(exp["value"], convert(7.5, fr, to),
+                                   places=10)
+
+    def test_convert_explained_temperature_has_two_citations(self):
+        exp = convert_explained(32, "F", "C")
+        self.assertAlmostEqual(exp["value"], 0.0, places=6)
+        self.assertIsNone(exp["factor"])
+        self.assertIn("reference", exp["from_standard"])
+        self.assertIn("BIPM", exp["citation"])
+
+    def test_convert_explained_rejects_non_number(self):
+        with self.assertRaises(TypeError):
+            convert_explained("lots", "bbl", "m3")
+
+    def test_convert_explained_incompatible(self):
+        with self.assertRaises(ValueError):
+            convert_explained(1, "bbl", "ft")
+
+
+class TestQuantity(unittest.TestCase):
+    def test_construct_and_convert(self):
+        q = Quantity(100, "bbl")
+        c = q.to("m3")
+        self.assertEqual(c.unit, "m3")
+        self.assertAlmostEqual(c.value, 15.8987294928, places=10)
+
+    def test_same_unit_arithmetic(self):
+        self.assertEqual(Quantity(10, "m3") + Quantity(5, "m3"),
+                         Quantity(15, "m3"))
+        self.assertEqual(Quantity(10, "m3") - Quantity(5, "m3"),
+                         Quantity(5, "m3"))
+        self.assertEqual(Quantity(2, "bbl") * 3, Quantity(6, "bbl"))
+        self.assertEqual(Quantity(6, "bbl") / 2, Quantity(3, "bbl"))
+
+    def test_cross_unit_arithmetic_is_dimension_checked(self):
+        total = Quantity(1, "bbl") + Quantity(159, "m3")
+        self.assertAlmostEqual(total.to("m3").value, 159.158987294928, places=9)
+        diff = Quantity(100, "m3") - Quantity(1, "bbl")
+        self.assertAlmostEqual(diff.to("m3").value, 99.841012705072, places=9)
+
+    def test_dimension_mismatch_rejected(self):
+        with self.assertRaises(TypeError):
+            _ = Quantity(1, "bbl") + Quantity(1, "ft")
+        with self.assertRaises(TypeError):
+            _ = Quantity(1, "psi") - Quantity(1, "m")
+
+    def test_unknown_unit_rejected(self):
+        with self.assertRaises(ValueError):
+            Quantity(1, "walrus")
+
+    def test_non_numeric_rejected(self):
+        with self.assertRaises(TypeError):
+            Quantity("one", "bbl")
+
+    def test_to_explained(self):
+        exp = Quantity(5000, "psi").to_explained("kPa")
+        self.assertAlmostEqual(exp["value"], 34473.786465841804, places=6)
+        self.assertIn("NIST", exp["from_citation"])
+        self.assertIn("6894.757293168361", exp["from_standard"])
+
+    def test_quantity_number_operations(self):
+        self.assertEqual(Quantity(3, "ft") * 2, Quantity(6, "ft"))
+        self.assertEqual(2 * Quantity(3, "ft"), Quantity(6, "ft"))
+        self.assertEqual(Quantity(6, "ft") / 3, Quantity(2, "ft"))
 
 
 if __name__ == "__main__":

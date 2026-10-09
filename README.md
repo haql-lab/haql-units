@@ -48,6 +48,51 @@ convert(100, "cp", "Pa·s")         # 0.1 Pa·s
 convert(1, "acre", "m2")           # 4046.86 m²
 ```
 
+### Conversion provenance — every factor carries its standard
+
+Competitors give you a number. `convert_explained()` gives you the factor
+chain *and* the source to defend it with (NIST SP 811, BIPM SI Brochure,
+SPE) — so an engineer or regulator can audit a conversion instead of
+trusting it.
+
+```python
+from haql_units import convert_explained, unit_info, known_units
+
+convert_explained(100, "bbl", "m3")
+# {
+#   "value": 15.8987294928,
+#   "from_unit": "bbl", "to_unit": "m3",
+#   "factor": 0.158987294928,
+#   "base": "m3",
+#   "standard": "1 bbl = 42 US gal = 158.987294928 L (exact)",
+#   "citation": "NIST SP 811, Table B.8 (US oil barrel)",
+#   "from_standard": "...", "from_citation": "NIST SP 811, Table B.8 ...",
+# }
+
+unit_info("psi")        # ("1 psi = 1 lbf/in2 = 6894.757293168361 Pa ...",
+                        #  "NIST SP 811, Table B.8; ...")
+known_units()           # every unit this module can convert
+```
+
+### Dimension-checked `Quantity`
+
+`Quantity` refuses to mix incompatible dimensions (adding bbl + ft raises
+`TypeError`), converts transparently when units *are* compatible, and
+exposes the same provenance on demand.
+
+```python
+from haql_units import Quantity
+
+total = Quantity(1, "bbl") + Quantity(159, "m3")   # OK: same dimension
+total.to("m3").value                                # 159.15899 m³
+try:
+    Quantity(1, "bbl") + Quantity(1, "ft")          # TypeError
+except TypeError:
+    pass
+
+Quantity(5000, "psi").to_explained("kPa")["from_citation"]  # NIST SP 811 ...
+```
+
 ## Supported units
 
 | Unit         | Description                      | SI equivalent                |
@@ -76,5 +121,5 @@ convert(1, "acre", "m2")           # 4046.86 m²
 ## Tests
 
 ```bash
-python -m unittest tests/test_convert.py
+python -m unittest tests/test_convert.py   # 43 tests
 ```

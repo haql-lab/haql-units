@@ -5,7 +5,7 @@ Zero-dependency unit conversion library for oil & gas engineering. Part of the [
 ## Installation
 
 ```bash
-pip install .
+pip install haql-units
 ```
 
 No dependencies outside the Python standard library.
@@ -116,10 +116,14 @@ Quantity(5000, "psi").to_explained("kPa")["from_citation"]  # NIST SP 811 ...
 | `kPa/m`      | Kilopascal per metre             | —                            |
 | `lb`         | Pound-mass (avoirdupois)         | 0.45359237 kg (exact)        |
 | `kg`         | Kilogram                         | —                            |
-| `acre`       | Acre (US survey)                 | 4046.8564224 m²              |
+| `acre`       | Acre (international, 43 560 ft²) | 4046.8564224 m²              |
 
 ## Tests
 
 ```bash
 python -m unittest tests/test_convert.py   # 43 tests
 ```
+
+## License
+
+MIT — see [LICENSE](LICENSE).

@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "haql-units"
+version = "0.1.0"
+description = "Zero-dependency oil & gas unit conversion library (field <-> SI) with dimension checking"
+readme = "README.md"
+requires-python = ">=3.9"
+authors = [{ name = "haql", url = "https://github.com/haql-lab" }]
+license = { file = "LICENSE" }
+keywords = ["oil", "gas", "units", "unit-conversion", "reservoir", "engineering", "si"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "Intended Audience :: Education",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+]
+
+[project.urls]
+Homepage = "https://github.com/haql-lab/haql-units"
+Repository = "https://github.com/haql-lab/haql-units"
+Issues = "https://github.com/haql-lab/haql-units/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["haql_units"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/haql_units",
+  "/tests",
+  "/README.md",
+  "/LICENSE",
+]

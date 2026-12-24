@@ -209,7 +209,8 @@ class TestProvenance(unittest.TestCase):
         exp = convert_explained(32, "F", "C")
         self.assertAlmostEqual(exp["value"], 0.0, places=6)
         self.assertIsNone(exp["factor"])
-        self.assertIn("reference", exp["from_standard"])
+        self.assertIn("32", exp["from_standard"])
+        self.assertIn("5/9", exp["from_standard"])
         self.assertIn("BIPM", exp["citation"])
 
     def test_convert_explained_rejects_non_number(self):
@@ -267,6 +268,59 @@ class TestQuantity(unittest.TestCase):
         self.assertEqual(2 * Quantity(3, "ft"), Quantity(6, "ft"))
         self.assertEqual(Quantity(6, "ft") / 3, Quantity(2, "ft"))
 
+
+
+class TestNistSP811Grounding(unittest.TestCase):
+    """Published NIST SP 811 (2008) Table B.8 values vs. this library.
+
+    NIST tabulates factors to seven significant digits; the library keeps the
+    exact definitions where they exist.  The checks below compare against the
+    tabulated rounded values with a rounding-scale tolerance and verify the
+    provenance actually points at the right NIST table/section.
+    """
+
+    def test_tabulated_factors_match(self):
+        # (library value, NIST Table B.8 tabulated value)
+        cases = [
+            (bbl_to_m3(1), 1.589873e-1),      # barrel (petroleum)
+            (ft_to_m(1), 3.048e-1),           # foot (international)
+            (psi_to_kpa(1), 6.894757),        # psi -> kPa
+            (cp_to_pas(1), 1.0e-3),           # centipoise
+            (md_to_m2(1000), 9.869233e-13),   # darcy
+            (scf_to_m3(1), 2.831685e-2),      # cubic foot
+            (lb_to_kg(1), 4.535924e-1),       # avoirdupois pound
+        ]
+        for actual, tabulated in cases:
+            self.assertAlmostEqual(actual / tabulated, 1.0, delta=5e-7)
+
+    def test_fahrenheit_formula_matches_nist(self):
+        # NIST SP 811 Table B.8: t/degC = (t/degF - 32)/1.8
+        for tf in [-40.0, 32.0, 68.0, 212.0]:
+            self.assertAlmostEqual(f_to_c(tf), (tf - 32.0) / 1.8,
+                                   places=12)
+
+    def test_citations_point_to_correct_nist_location(self):
+        self.assertIn("Table B.8", unit_info("bbl")[1])
+        self.assertIn("Table B.8", unit_info("ft")[1])
+        self.assertIn("Table B.8", unit_info("psi")[1])
+        self.assertIn("Table B.8", unit_info("md")[1])
+        self.assertIn("Table B.8", unit_info("cp")[1])
+        self.assertNotIn("Appendix C", unit_info("cp")[1])
+        self.assertIn("Table B.8", unit_info("scf")[1])
+        self.assertIn("Table B.8", unit_info("acre")[1])
+        self.assertIn("Table B.8", unit_info("°F")[1])
+        self.assertNotIn("Table B.1", unit_info("°F")[1])
+
+    def test_nist_lists_us_survey_acre_separately(self):
+        # NIST SP 811 Table B.8 footnote 7 defines its acre with the U.S.
+        # survey foot (4.046 873 E+03 m2).  The library's "acre" is the exact
+        # international acre (43 560 international ft2), and says so.
+        standard, citation = unit_info("acre")
+        self.assertIn("international", standard)
+        self.assertIn("survey", citation)
+        self.assertAlmostEqual(acre_to_m2(1) / 4.046873e3, 1.0, delta=5e-6)
+        # The two acres are genuinely different units; do not silently equate.
+        self.assertGreater(abs(acre_to_m2(1) - 4.046873e3), 0.01)
 
 if __name__ == "__main__":
     unittest.main()
